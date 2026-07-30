@@ -38,8 +38,11 @@ public class CustomerController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         Pageable p = PageRequest.of(page, size);
+        // Substring match across name/mobile/email/customer code, so any related
+        // characters typed will surface matching customers — paginated results.
         return ResponseEntity.ok(ApiResponse.success("OK",
-                repo.findByNameContainingIgnoreCaseOrMobileContaining(q, q, p)));
+                repo.findByNameContainingIgnoreCaseOrMobileContainingOrEmailContainingIgnoreCaseOrCustomerCodeContainingIgnoreCase(
+                        q, q, q, q, p)));
     }
 
     @GetMapping("/lookup")

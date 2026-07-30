@@ -313,9 +313,14 @@ public class ServiceRequestController {
 
         if (req.getServiceCharge() != null) sr.setServiceCharge(req.getServiceCharge());
 
+        // Items entered on the bill (sparePartsJson) already carry the full billed
+        // amount when present — adding serviceCharge on top would double-count, since
+        // the itemized entry flow sets both to the same subtotal. Only fall back to
+        // serviceCharge alone for the older, non-itemized quick-bill flow.
+        boolean hasItemizedRows = sr.getSparePartsJson() != null && !sr.getSparePartsJson().isBlank();
         BigDecimal svc   = sr.getServiceCharge() != null ? sr.getServiceCharge() : BigDecimal.ZERO;
         BigDecimal spare = sr.getSparePartsTotal() != null ? sr.getSparePartsTotal() : BigDecimal.ZERO;
-        sr.setTotalBillAmount(svc.add(spare));
+        sr.setTotalBillAmount(hasItemizedRows ? spare : svc);
         sr.setPaymentStatus(req.getPaymentStatus() != null ? req.getPaymentStatus() : "PAID");
         sr.setPaymentMethod(req.getPaymentMethod() != null ? req.getPaymentMethod() : "CASH");
 
@@ -351,14 +356,43 @@ public class ServiceRequestController {
             Font redBold   = new Font(Font.HELVETICA, 11, Font.BOLD, new Color(220,38,38));
             Font greenBold = new Font(Font.HELVETICA, 12, Font.BOLD, green);
 
-            // ── Company header ──
+            // ── Company header (logo + name + address) ──
             PdfPTable hdr = new PdfPTable(2);
             hdr.setWidthPercentage(100); hdr.setSpacingAfter(10); hdr.setWidths(new float[]{2f,1f});
             PdfPCell lft = new PdfPCell();
             lft.setBorder(Rectangle.NO_BORDER); lft.setPadding(4);
-            lft.addElement(new Paragraph("AQUA GREEN AGENCIES", compFont));
-            lft.addElement(new Paragraph("Near ESI Hospital, Neelikonampalayam, Coimbatore — 641033", small));
-            lft.addElement(new Paragraph("Phone: 09054617008  |  GST: 33XXXXXXXXXXXXXX", small));
+            try (var logoStream = getClass().getResourceAsStream("/static/aga-logo.png")) {
+                if (logoStream != null) {
+                    Image logo = Image.getInstance(logoStream.readAllBytes());
+                    logo.scaleToFit(70, 70);
+                    PdfPTable brand = new PdfPTable(2);
+                    brand.setWidths(new float[]{1f, 4f});
+                    brand.setWidthPercentage(100);
+                    PdfPCell logoCell = new PdfPCell(logo, false);
+                    logoCell.setBorder(Rectangle.NO_BORDER); logoCell.setPadding(2);
+                    logoCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+                    brand.addCell(logoCell);
+                    PdfPCell nameCell = new PdfPCell();
+                    nameCell.setBorder(Rectangle.NO_BORDER); nameCell.setPadding(2);
+                    nameCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+                    nameCell.addElement(new Paragraph("AQUA GREEN AGENCIES", compFont));
+                    nameCell.addElement(new Paragraph("Near ESI Hospital, Neelikonampalayam, Coimbatore — 641033", small));
+                    nameCell.addElement(new Paragraph("Phone: 09054617008  |  GST: 33XXXXXXXXXXXXXX", small));
+                    brand.addCell(nameCell);
+                    PdfPCell brandCell = new PdfPCell(brand);
+                    brandCell.setBorder(Rectangle.NO_BORDER); brandCell.setPadding(0);
+                    lft.addElement(brand);
+                } else {
+                    lft.addElement(new Paragraph("AQUA GREEN AGENCIES", compFont));
+                    lft.addElement(new Paragraph("Near ESI Hospital, Neelikonampalayam, Coimbatore — 641033", small));
+                    lft.addElement(new Paragraph("Phone: 09054617008  |  GST: 33XXXXXXXXXXXXXX", small));
+                }
+            } catch (Exception e) {
+                log.warn("Could not load logo for invoice PDF: {}", e.getMessage());
+                lft.addElement(new Paragraph("AQUA GREEN AGENCIES", compFont));
+                lft.addElement(new Paragraph("Near ESI Hospital, Neelikonampalayam, Coimbatore — 641033", small));
+                lft.addElement(new Paragraph("Phone: 09054617008  |  GST: 33XXXXXXXXXXXXXX", small));
+            }
             hdr.addCell(lft);
 
             PdfPCell rgt = new PdfPCell();
@@ -408,23 +442,41 @@ public class ServiceRequestController {
                 items.addCell(hc);
             }
 
-            // Service charge row
+            // Billed items — every line entered on the bill (service charges, spare
+            // parts, filter changes, etc. are all just items now). Falls back to the
+            // single legacy "Service Charge" line only for older records saved before
+            // itemized billing existed.
             BigDecimal svc = sr.getServiceCharge()!=null?sr.getServiceCharge():BigDecimal.ZERO;
-            addItemRow(items, "Service Charge", 1, svc, svc, normal, line, false);
-
-            // Spare parts rows
+            BigDecimal itemizedTotal = BigDecimal.ZERO;
+            boolean hasItemizedRows = false;
             if (sr.getSparePartsJson()!=null && !sr.getSparePartsJson().isBlank()) {
                 try {
                     List<Map<String,Object>> parts = mapper.readValue(sr.getSparePartsJson(), List.class);
-                    boolean alt = true;
-                    for (Map<String,Object> p : parts) {
-                        int qty = ((Number)p.getOrDefault("qty",1)).intValue();
-                        BigDecimal up = BigDecimal.valueOf(((Number)p.getOrDefault("unitPrice",0)).doubleValue());
-                        BigDecimal lt = BigDecimal.valueOf(((Number)p.getOrDefault("lineTotal",0)).doubleValue());
-                        addItemRow(items, "Spare Part — " + p.get("name"), qty, up, lt, normal, line, alt);
-                        alt = !alt;
+                    if (!parts.isEmpty()) {
+                        hasItemizedRows = true;
+                        boolean alt = true;
+                        for (Map<String,Object> p : parts) {
+                            int qty = ((Number)p.getOrDefault("qty",1)).intValue();
+                            BigDecimal up = BigDecimal.valueOf(((Number)p.getOrDefault("unitPrice",0)).doubleValue());
+                            // Items entered via the Billing page store the line amount as
+                            // "total"; items added via the older spare-parts-only flow store
+                            // it as "lineTotal". Support both, falling back to qty*unitPrice.
+                            Object rawTotal = p.containsKey("lineTotal") ? p.get("lineTotal")
+                                    : p.containsKey("total") ? p.get("total") : null;
+                            BigDecimal lt = rawTotal != null
+                                    ? BigDecimal.valueOf(((Number)rawTotal).doubleValue())
+                                    : up.multiply(BigDecimal.valueOf(qty));
+                            String desc = String.valueOf(p.getOrDefault("description", p.getOrDefault("name", "Item")));
+                            addItemRow(items, desc, qty, up, lt, normal, line, alt);
+                            alt = !alt;
+                            itemizedTotal = itemizedTotal.add(lt);
+                        }
                     }
                 } catch (Exception e) { log.warn("Parse spare parts JSON: {}", e.getMessage()); }
+            }
+            if (!hasItemizedRows) {
+                addItemRow(items, "Service Charge", 1, svc, svc, normal, line, false);
+                itemizedTotal = svc;
             }
 
             // Products sold rows
@@ -444,12 +496,10 @@ public class ServiceRequestController {
 
             // ── Totals box ──
             PdfPTable totals = new PdfPTable(2); totals.setWidthPercentage(50); totals.setHorizontalAlignment(Element.ALIGN_RIGHT); totals.setSpacingAfter(24);
-            BigDecimal spare = sr.getSparePartsTotal()!=null?sr.getSparePartsTotal():BigDecimal.ZERO;
             BigDecimal prodSold = sr.getProductsSoldTotal()!=null?sr.getProductsSoldTotal():BigDecimal.ZERO;
-            BigDecimal subtotal = svc.add(spare).add(prodSold);
+            BigDecimal subtotal = itemizedTotal.add(prodSold);
 
-            addTotalRow(totals, "Service Charge", fmt(svc), normal, line, false);
-            if (spare.compareTo(BigDecimal.ZERO)>0) addTotalRow(totals, "Spare Parts", fmt(spare), normal, line, false);
+            addTotalRow(totals, hasItemizedRows ? "Items Total" : "Service Charge", fmt(itemizedTotal), normal, line, false);
             if (prodSold.compareTo(BigDecimal.ZERO)>0) addTotalRow(totals, "Products Sold", fmt(prodSold), normal, line, false);
 
             PdfPCell tl = new PdfPCell(new Phrase("TOTAL", new Font(Font.HELVETICA,12,Font.BOLD,Color.WHITE)));

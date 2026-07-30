@@ -12,6 +12,10 @@ public interface CustomerRepository extends JpaRepository<Customer,Long> {
     List<Customer> findAllByOrderByCreatedAtDesc();
     List<Customer> findByNameContainingIgnoreCaseOrMobileContaining(String name, String mobile);
     Page<Customer> findByNameContainingIgnoreCaseOrMobileContaining(String name, String mobile, Pageable pageable);
+    // Matches on any related character(s) in name, mobile, email, or customer code —
+    // substring, case-insensitive, so partial/typo-tolerant search works while typing.
+    Page<Customer> findByNameContainingIgnoreCaseOrMobileContainingOrEmailContainingIgnoreCaseOrCustomerCodeContainingIgnoreCase(
+            String name, String mobile, String email, String customerCode, Pageable pageable);
     java.util.Optional<Customer> findByMobile(String mobile);
     long countByActiveTrue();
     @org.springframework.data.jpa.repository.Query("SELECT c.customerCode FROM Customer c WHERE c.customerCode IS NOT NULL")
