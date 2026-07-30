@@ -56,6 +56,11 @@ public class EnquiryController {
         return ResponseEntity.ok(ApiResponse.success("OK", result));
     }
 
+    @GetMapping("/{id}") public ResponseEntity<ApiResponse<Enquiry>> getById(@PathVariable Long id) {
+        return repo.findById(id)
+            .map(e -> ResponseEntity.ok(ApiResponse.success("OK", e)))
+            .orElse(ResponseEntity.notFound().build());
+    }
     @GetMapping("/counts") public ResponseEntity<ApiResponse<Map<String,Long>>> counts() {
         return ResponseEntity.ok(ApiResponse.success("OK", Map.of(
             "NEW",       repo.countByStatus("NEW"),
@@ -67,6 +72,10 @@ public class EnquiryController {
     @PatchMapping("/{id}/status") public ResponseEntity<ApiResponse<Enquiry>> updateStatus(@PathVariable Long id, @RequestParam String status) {
         Enquiry e = repo.findById(id).orElseThrow(()->new RuntimeException("Not found"));
         e.setStatus(status); return ResponseEntity.ok(ApiResponse.success("Updated", repo.save(e)));
+    }
+    @PutMapping("/{id}") public ResponseEntity<ApiResponse<Enquiry>> update(@PathVariable Long id, @RequestBody Enquiry e) {
+        e.setId(id);
+        return ResponseEntity.ok(ApiResponse.success("Updated", repo.save(e)));
     }
     @DeleteMapping("/{id}") public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         repo.deleteById(id); return ResponseEntity.ok(ApiResponse.success("Deleted", null));

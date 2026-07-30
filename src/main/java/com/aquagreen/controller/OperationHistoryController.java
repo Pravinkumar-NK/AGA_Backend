@@ -37,4 +37,18 @@ public class OperationHistoryController {
         h.setId(null);
         return ResponseEntity.ok(ApiResponse.success("Logged", repo.save(h)));
     }
+
+    // ── Edit / remove a single history entry (e.g. a manually added note) ──
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<OperationHistory>> update(@PathVariable Long id, @RequestBody OperationHistory h) {
+        OperationHistory existing = repo.findById(id).orElseThrow(() -> new RuntimeException("Not found"));
+        if (h.getRemarks() != null) existing.setRemarks(h.getRemarks());
+        return ResponseEntity.ok(ApiResponse.success("Updated", repo.save(existing)));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
+        repo.deleteById(id);
+        return ResponseEntity.ok(ApiResponse.success("Deleted", null));
+    }
 }
