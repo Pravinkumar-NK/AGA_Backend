@@ -149,7 +149,7 @@ public class ServiceRequestController {
                 Object idObj = p.get("stockItemId");
                 if (idObj == null) continue;
                 Long stockItemId = Long.valueOf(idObj.toString());
-                int qty = ((Number) p.getOrDefault("qty", 1)).intValue();
+                int qty = (int) numVal(p.get("qty"), 1);
                 final boolean[] found = {false};
                 stockRepo.findById(stockItemId).ifPresent(stock -> {
                     int newQty = Math.max(0, stock.getCurrentStock() - qty);
@@ -456,15 +456,15 @@ public class ServiceRequestController {
                         hasItemizedRows = true;
                         boolean alt = true;
                         for (Map<String,Object> p : parts) {
-                            int qty = ((Number)p.getOrDefault("qty",1)).intValue();
-                            BigDecimal up = BigDecimal.valueOf(((Number)p.getOrDefault("unitPrice",0)).doubleValue());
+                            int qty = (int) numVal(p.get("qty"), 1);
+                            BigDecimal up = BigDecimal.valueOf(numVal(p.get("unitPrice"), 0));
                             // Items entered via the Billing page store the line amount as
                             // "total"; items added via the older spare-parts-only flow store
                             // it as "lineTotal". Support both, falling back to qty*unitPrice.
                             Object rawTotal = p.containsKey("lineTotal") ? p.get("lineTotal")
                                     : p.containsKey("total") ? p.get("total") : null;
                             BigDecimal lt = rawTotal != null
-                                    ? BigDecimal.valueOf(((Number)rawTotal).doubleValue())
+                                    ? BigDecimal.valueOf(numVal(rawTotal, 0))
                                     : up.multiply(BigDecimal.valueOf(qty));
                             String desc = String.valueOf(p.getOrDefault("description", p.getOrDefault("name", "Item")));
                             addItemRow(items, desc, qty, up, lt, normal, line, alt);
@@ -484,9 +484,9 @@ public class ServiceRequestController {
                 try {
                     List<Map<String,Object>> prods = mapper.readValue(sr.getProductsSoldJson(), List.class);
                     for (Map<String,Object> p : prods) {
-                        int qty = ((Number)p.getOrDefault("qty",1)).intValue();
-                        BigDecimal up = BigDecimal.valueOf(((Number)p.getOrDefault("unitPrice",0)).doubleValue());
-                        BigDecimal lt = BigDecimal.valueOf(((Number)p.getOrDefault("lineTotal",0)).doubleValue());
+                        int qty = (int) numVal(p.get("qty"), 1);
+                        BigDecimal up = BigDecimal.valueOf(numVal(p.get("unitPrice"), 0));
+                        BigDecimal lt = BigDecimal.valueOf(numVal(p.get("lineTotal"), 0));
                         addItemRow(items, "Product Sold — " + p.get("productName"), qty, up, lt, normal, line, false);
                     }
                 } catch (Exception e) { log.warn("Parse products JSON: {}", e.getMessage()); }
@@ -565,6 +565,20 @@ public class ServiceRequestController {
         return "INV-" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyMMdd")) + "-" + String.format("%04d", (int)(Math.random()*9000)+1000);
     }
     private String fmt(BigDecimal v) { return v!=null ? String.format("%,.2f", v) : "0.00"; }
+
+    /**
+     * Reads a numeric value out of a JSON-derived Map safely. Values from the
+     * Billing wizard (qty, unitPrice, total) arrive as plain form-input strings,
+     * while values from the older spare-parts-only flow arrive as real numbers —
+     * a direct (Number) cast throws on the string case and silently aborts
+     * whatever loop it's in (if caught by a surrounding try/catch), which is why
+     * itemized rows used to disappear entirely. This coerces either shape.
+     */
+    private double numVal(Object o, double dflt) {
+        if (o == null) return dflt;
+        if (o instanceof Number) return ((Number) o).doubleValue();
+        try { return Double.parseDouble(String.valueOf(o).trim()); } catch (Exception e) { return dflt; }
+    }
 
     private void addItemRow(PdfPTable t, String desc, int qty, BigDecimal up, BigDecimal total, Font f, Color line, boolean alt) {
         Color bg = alt ? new Color(248,250,252) : Color.WHITE;
