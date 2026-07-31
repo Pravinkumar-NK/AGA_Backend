@@ -31,7 +31,10 @@ public class ServiceRequest {
     private BigDecimal sparePartsTotal;
 
     // ── Billing ─────────────────────────────────────────────────
-    private BigDecimal totalBillAmount;  // serviceCharge + sparePartsTotal
+    private BigDecimal totalBillAmount;  // serviceCharge + sparePartsTotal (+ gstAmount + sgstAmount)
+    private BigDecimal gstAmount;   // whole-bill GST, entered as a % against the items subtotal
+    private BigDecimal sgstAmount;  // whole-bill SGST, same idea
+    private String customerGstNumber; // customer's GSTIN, captured at billing time (denormalized, like customerName/Mobile/Address)
     private String paymentStatus;  // PENDING,PAID,WAIVED
     private String paymentMethod;  // CASH,UPI,CARD,BANK_TRANSFER
     private String invoiceNumber;

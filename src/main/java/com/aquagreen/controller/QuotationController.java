@@ -127,6 +127,8 @@ public class QuotationController {
             bt.addElement(new Paragraph(safe(q.getCustomerName()), h2));
             if (q.getCustomerMobile()!=null) bt.addElement(new Paragraph("Mobile: "+q.getCustomerMobile(), norm));
             if (q.getCustomerAddress()!=null) bt.addElement(new Paragraph(q.getCustomerAddress(), sm));
+            if (q.getCustomerGstNumber()!=null && !q.getCustomerGstNumber().isBlank())
+                bt.addElement(new Paragraph("GSTIN: "+q.getCustomerGstNumber(), sm));
             info.addCell(bt);
 
             PdfPCell st = new PdfPCell(); st.setBorder(Rectangle.BOX); st.setBorderColor(line); st.setPadding(10);
@@ -172,6 +174,9 @@ public class QuotationController {
             }
             if (q.getGstAmount()!=null && q.getGstAmount().compareTo(BigDecimal.ZERO)>0) {
                 addTotRow(tot, "GST", "₹"+fmt(q.getGstAmount()), norm, line);
+            }
+            if (q.getSgstAmount()!=null && q.getSgstAmount().compareTo(BigDecimal.ZERO)>0) {
+                addTotRow(tot, "SGST", "₹"+fmt(q.getSgstAmount()), norm, line);
             }
             PdfPCell tl = new PdfPCell(new Phrase("TOTAL", new Font(Font.HELVETICA,12,Font.BOLD,Color.WHITE)));
             tl.setBackgroundColor(green); tl.setPadding(10); tl.setBorder(Rectangle.NO_BORDER); tot.addCell(tl);

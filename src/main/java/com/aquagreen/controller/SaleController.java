@@ -151,6 +151,8 @@ public class SaleController {
             bt.addElement(new Paragraph(s.getCustomerName()!=null?s.getCustomerName():"—", h2));
             if (s.getCustomerMobile()!=null) bt.addElement(new Paragraph("Mobile: "+s.getCustomerMobile(), norm));
             if (s.getCustomerAddress()!=null) bt.addElement(new Paragraph(s.getCustomerAddress(), sm));
+            if (s.getCustomerGstNumber()!=null && !s.getCustomerGstNumber().isBlank())
+                bt.addElement(new Paragraph("GSTIN: "+s.getCustomerGstNumber(), sm));
             info.addCell(bt);
             PdfPCell pd = new PdfPCell(); pd.setBorder(Rectangle.BOX); pd.setBorderColor(line); pd.setPadding(10);
             pd.addElement(new Paragraph("SOLD BY", new Font(Font.HELVETICA,8,Font.BOLD,gray)));
@@ -181,6 +183,10 @@ public class SaleController {
             if (s.getGstAmount()!=null && s.getGstAmount().compareTo(BigDecimal.ZERO)>0) {
                 PdfPCell gl=new PdfPCell(new Phrase("GST",norm)); gl.setPadding(7); gl.setBorderColor(line); tot.addCell(gl);
                 PdfPCell gv=new PdfPCell(new Phrase("₹"+fmt(s.getGstAmount()),norm)); gv.setPadding(7); gv.setHorizontalAlignment(Element.ALIGN_RIGHT); gv.setBorderColor(line); tot.addCell(gv);
+            }
+            if (s.getSgstAmount()!=null && s.getSgstAmount().compareTo(BigDecimal.ZERO)>0) {
+                PdfPCell sl=new PdfPCell(new Phrase("SGST",norm)); sl.setPadding(7); sl.setBorderColor(line); tot.addCell(sl);
+                PdfPCell sv=new PdfPCell(new Phrase("₹"+fmt(s.getSgstAmount()),norm)); sv.setPadding(7); sv.setHorizontalAlignment(Element.ALIGN_RIGHT); sv.setBorderColor(line); tot.addCell(sv);
             }
             PdfPCell tl=new PdfPCell(new Phrase("TOTAL",new Font(Font.HELVETICA,12,Font.BOLD,Color.WHITE))); tl.setBackgroundColor(green); tl.setPadding(10); tl.setBorder(Rectangle.NO_BORDER); tot.addCell(tl);
             PdfPCell tv=new PdfPCell(new Phrase("₹"+fmt(total),new Font(Font.HELVETICA,14,Font.BOLD,Color.WHITE))); tv.setBackgroundColor(green); tv.setPadding(10); tv.setHorizontalAlignment(Element.ALIGN_RIGHT); tv.setBorder(Rectangle.NO_BORDER); tot.addCell(tv);

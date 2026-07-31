@@ -17,6 +17,8 @@ public class Quotation {
     private String itemsJson;
     private BigDecimal subtotal;
     private BigDecimal gstAmount;
+    private BigDecimal sgstAmount;
+    private String customerGstNumber; // customer's GSTIN, captured at billing time
     private BigDecimal totalAmount;
     private String notes;
     private String status;

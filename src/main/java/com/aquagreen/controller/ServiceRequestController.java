@@ -419,13 +419,15 @@ public class ServiceRequestController {
             bt.addElement(new Paragraph("Mobile: " + (sr.getCustomerMobile()!=null?sr.getCustomerMobile():"—"), normal));
             if (sr.getCustomerAddress()!=null)
                 bt.addElement(new Paragraph(sr.getCustomerAddress(), small));
+            if (sr.getCustomerGstNumber()!=null && !sr.getCustomerGstNumber().isBlank())
+                bt.addElement(new Paragraph("GSTIN: " + sr.getCustomerGstNumber(), small));
             info.addCell(bt);
 
+            // Product/Issue are no longer fixed fields here — whatever was
+            // actually billed shows up in the itemized table below instead.
             PdfPCell si = new PdfPCell();
             si.setBorder(Rectangle.BOX); si.setBorderColor(line); si.setPadding(10);
             si.addElement(new Paragraph("SERVICE DETAILS", new Font(Font.HELVETICA,8,Font.BOLD,gray)));
-            si.addElement(new Paragraph("Product: " + (sr.getProductName()!=null?sr.getProductName():"—"), normal));
-            si.addElement(new Paragraph("Issue: " + (sr.getIssueDescription()!=null?sr.getIssueDescription():"—"), normal));
             si.addElement(new Paragraph("Technician: " + (sr.getAssignedTechnician()!=null?sr.getAssignedTechnician():"—"), normal));
             si.addElement(new Paragraph("Completed: " + (sr.getCompletedAt()!=null?sr.getCompletedAt().format(D):"Pending"), normal));
             si.addElement(new Paragraph("Payment: " + (sr.getPaymentMethod()!=null?sr.getPaymentMethod():"—"), normal));
@@ -497,14 +499,19 @@ public class ServiceRequestController {
             // ── Totals box ──
             PdfPTable totals = new PdfPTable(2); totals.setWidthPercentage(50); totals.setHorizontalAlignment(Element.ALIGN_RIGHT); totals.setSpacingAfter(24);
             BigDecimal prodSold = sr.getProductsSoldTotal()!=null?sr.getProductsSoldTotal():BigDecimal.ZERO;
+            BigDecimal gstAmt  = sr.getGstAmount()!=null?sr.getGstAmount():BigDecimal.ZERO;
+            BigDecimal sgstAmt = sr.getSgstAmount()!=null?sr.getSgstAmount():BigDecimal.ZERO;
             BigDecimal subtotal = itemizedTotal.add(prodSold);
+            BigDecimal grandTotal = subtotal.add(gstAmt).add(sgstAmt);
 
             addTotalRow(totals, hasItemizedRows ? "Items Total" : "Service Charge", fmt(itemizedTotal), normal, line, false);
             if (prodSold.compareTo(BigDecimal.ZERO)>0) addTotalRow(totals, "Products Sold", fmt(prodSold), normal, line, false);
+            if (gstAmt.compareTo(BigDecimal.ZERO)>0) addTotalRow(totals, "GST", fmt(gstAmt), normal, line, false);
+            if (sgstAmt.compareTo(BigDecimal.ZERO)>0) addTotalRow(totals, "SGST", fmt(sgstAmt), normal, line, false);
 
             PdfPCell tl = new PdfPCell(new Phrase("TOTAL", new Font(Font.HELVETICA,12,Font.BOLD,Color.WHITE)));
             tl.setBackgroundColor(green); tl.setPadding(10); tl.setBorder(Rectangle.NO_BORDER);
-            PdfPCell tv = new PdfPCell(new Phrase("₹"+fmt(subtotal), new Font(Font.HELVETICA,14,Font.BOLD,Color.WHITE)));
+            PdfPCell tv = new PdfPCell(new Phrase("₹"+fmt(grandTotal), new Font(Font.HELVETICA,14,Font.BOLD,Color.WHITE)));
             tv.setBackgroundColor(green); tv.setPadding(10); tv.setHorizontalAlignment(Element.ALIGN_RIGHT); tv.setBorder(Rectangle.NO_BORDER);
             totals.addCell(tl); totals.addCell(tv);
             doc.add(totals);

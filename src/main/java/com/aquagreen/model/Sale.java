@@ -21,6 +21,8 @@ public class Sale {
     private BigDecimal unitPrice;
     private BigDecimal discountAmount;
     private BigDecimal gstAmount;
+    private BigDecimal sgstAmount;
+    private String customerGstNumber; // customer's GSTIN, captured at billing time
     private BigDecimal totalAmount;
     private String salesPerson;
     private String invoiceNumber;
