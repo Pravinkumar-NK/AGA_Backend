@@ -170,6 +170,11 @@ public class ServiceRequestController {
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<ServiceRequest>> update(@PathVariable Long id, @RequestBody ServiceRequest sr) {
         sr.setId(id);
+        // createdAt is editable now (for backdating), but if the edit form didn't
+        // send one, don't let it silently null out — keep whatever was there.
+        if (sr.getCreatedAt() == null) {
+            repo.findById(id).ifPresent(existing -> sr.setCreatedAt(existing.getCreatedAt()));
+        }
         return ResponseEntity.ok(ApiResponse.success("Updated", repo.save(sr)));
     }
 

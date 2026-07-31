@@ -281,6 +281,11 @@ public class CustomerController {
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<Customer>> update(@PathVariable Long id, @RequestBody Customer c) {
         c.setId(id);
+        // createdAt is editable now (for backdating), but if the edit form didn't
+        // send one, don't let it silently null out — keep whatever was there.
+        if (c.getCreatedAt() == null) {
+            repo.findById(id).ifPresent(existing -> c.setCreatedAt(existing.getCreatedAt()));
+        }
         return ResponseEntity.ok(ApiResponse.success("Updated", repo.save(c)));
     }
 

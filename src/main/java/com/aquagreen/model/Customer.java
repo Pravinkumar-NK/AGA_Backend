@@ -17,8 +17,10 @@ public class Customer {
     private String gstNumber;
     private String customerType;
     @Builder.Default private Boolean active = true;
-    @Column(updatable=false) private LocalDateTime createdAt;
+    // Editable now (no longer updatable=false) so the "Customer since" date can
+    // be corrected/backdated from the admin UI; defaults to now on create.
+    private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
-    @PrePersist protected void onCreate(){ createdAt=LocalDateTime.now(); updatedAt=LocalDateTime.now(); mobile=com.aquagreen.util.MobileUtil.normalize(mobile); }
+    @PrePersist protected void onCreate(){ if(createdAt==null) createdAt=LocalDateTime.now(); updatedAt=LocalDateTime.now(); mobile=com.aquagreen.util.MobileUtil.normalize(mobile); }
     @PreUpdate protected void onUpdate(){ updatedAt=LocalDateTime.now(); mobile=com.aquagreen.util.MobileUtil.normalize(mobile); }
 }

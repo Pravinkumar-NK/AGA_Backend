@@ -45,7 +45,9 @@ public class ServiceRequest {
     @Column(columnDefinition="TEXT") private String productsSoldJson;
     private BigDecimal productsSoldTotal;
 
-    @Column(updatable=false) private LocalDateTime createdAt;
+    // Editable (no longer updatable=false) so the ticket date can be
+    // corrected/backdated from the admin UI; defaults to now on create.
+    private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime completedAt;
     /** When filter should next be replaced — set by technician on completion (default: completedAt + 1 year) */

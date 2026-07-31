@@ -103,7 +103,13 @@ public class SaleController {
     }
 
     @PutMapping("/{id}") public ResponseEntity<ApiResponse<Sale>> update(@PathVariable Long id, @RequestBody Sale s) {
-        s.setId(id); return ResponseEntity.ok(ApiResponse.success("Updated", repo.save(s)));
+        s.setId(id);
+        // createdAt is editable now (for backdating), but if the edit form didn't
+        // send one, don't let it silently null out — keep whatever was there.
+        if (s.getCreatedAt() == null) {
+            repo.findById(id).ifPresent(existing -> s.setCreatedAt(existing.getCreatedAt()));
+        }
+        return ResponseEntity.ok(ApiResponse.success("Updated", repo.save(s)));
     }
     @DeleteMapping("/{id}") public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         repo.deleteById(id); return ResponseEntity.ok(ApiResponse.success("Deleted", null));

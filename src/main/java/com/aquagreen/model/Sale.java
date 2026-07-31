@@ -32,7 +32,9 @@ public class Sale {
     @Builder.Default private Boolean stockDeducted = false;
     // Linked to service request if product was sold during a service visit
     private Long serviceRequestId;
-    @Column(updatable=false) private LocalDateTime createdAt;
+    // Editable (no longer updatable=false) so the sale date can be
+    // corrected/backdated from the admin UI; defaults to now on create.
+    private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     @PrePersist protected void onCreate() {
         if(createdAt==null) createdAt=LocalDateTime.now(); updatedAt=LocalDateTime.now();
