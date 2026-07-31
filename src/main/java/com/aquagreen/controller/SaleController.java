@@ -186,11 +186,13 @@ public class SaleController {
                 PdfPCell dl=new PdfPCell(new Phrase("Discount",norm)); dl.setPadding(7); dl.setBorderColor(line); tot.addCell(dl);
                 PdfPCell dv2=new PdfPCell(new Phrase("-₹"+fmt(s.getDiscountAmount()),norm)); dv2.setPadding(7); dv2.setHorizontalAlignment(Element.ALIGN_RIGHT); dv2.setBorderColor(line); tot.addCell(dv2);
             }
-            if (s.getGstAmount()!=null && s.getGstAmount().compareTo(BigDecimal.ZERO)>0) {
+            // GST/SGST always print, even at ₹0, so the tax lines are visibly
+            // present above the total rather than silently disappearing.
+            {
                 PdfPCell gl=new PdfPCell(new Phrase("GST",norm)); gl.setPadding(7); gl.setBorderColor(line); tot.addCell(gl);
                 PdfPCell gv=new PdfPCell(new Phrase("₹"+fmt(s.getGstAmount()),norm)); gv.setPadding(7); gv.setHorizontalAlignment(Element.ALIGN_RIGHT); gv.setBorderColor(line); tot.addCell(gv);
             }
-            if (s.getSgstAmount()!=null && s.getSgstAmount().compareTo(BigDecimal.ZERO)>0) {
+            {
                 PdfPCell sl=new PdfPCell(new Phrase("SGST",norm)); sl.setPadding(7); sl.setBorderColor(line); tot.addCell(sl);
                 PdfPCell sv=new PdfPCell(new Phrase("₹"+fmt(s.getSgstAmount()),norm)); sv.setPadding(7); sv.setHorizontalAlignment(Element.ALIGN_RIGHT); sv.setBorderColor(line); tot.addCell(sv);
             }

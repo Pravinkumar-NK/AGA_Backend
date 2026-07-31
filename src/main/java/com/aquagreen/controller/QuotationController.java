@@ -169,15 +169,12 @@ public class QuotationController {
             PdfPTable tot = new PdfPTable(2);
             tot.setWidthPercentage(40); tot.setHorizontalAlignment(Element.ALIGN_RIGHT); tot.setSpacingAfter(20);
 
-            if (q.getSubtotal()!=null && q.getSubtotal().compareTo(BigDecimal.ZERO)>0) {
-                addTotRow(tot, "Subtotal", "₹"+fmt(q.getSubtotal()), norm, line);
-            }
-            if (q.getGstAmount()!=null && q.getGstAmount().compareTo(BigDecimal.ZERO)>0) {
-                addTotRow(tot, "GST", "₹"+fmt(q.getGstAmount()), norm, line);
-            }
-            if (q.getSgstAmount()!=null && q.getSgstAmount().compareTo(BigDecimal.ZERO)>0) {
-                addTotRow(tot, "SGST", "₹"+fmt(q.getSgstAmount()), norm, line);
-            }
+            // Subtotal/GST/SGST always print, even at ₹0 or when the field was
+            // never set — so every figure is visibly present above the total
+            // rather than silently disappearing when there's no data.
+            addTotRow(tot, "Subtotal", "₹"+fmt(q.getSubtotal()), norm, line);
+            addTotRow(tot, "GST", "₹"+fmt(q.getGstAmount()), norm, line);
+            addTotRow(tot, "SGST", "₹"+fmt(q.getSgstAmount()), norm, line);
             PdfPCell tl = new PdfPCell(new Phrase("TOTAL", new Font(Font.HELVETICA,12,Font.BOLD,Color.WHITE)));
             tl.setBackgroundColor(green); tl.setPadding(10); tl.setBorder(Rectangle.NO_BORDER); tot.addCell(tl);
             PdfPCell tv = new PdfPCell(new Phrase("₹"+fmt(q.getTotalAmount()), new Font(Font.HELVETICA,14,Font.BOLD,Color.WHITE)));

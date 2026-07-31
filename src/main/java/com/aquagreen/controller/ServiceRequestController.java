@@ -511,8 +511,10 @@ public class ServiceRequestController {
 
             addTotalRow(totals, hasItemizedRows ? "Items Total" : "Service Charge", fmt(itemizedTotal), normal, line, false);
             if (prodSold.compareTo(BigDecimal.ZERO)>0) addTotalRow(totals, "Products Sold", fmt(prodSold), normal, line, false);
-            if (gstAmt.compareTo(BigDecimal.ZERO)>0) addTotalRow(totals, "GST", fmt(gstAmt), normal, line, false);
-            if (sgstAmt.compareTo(BigDecimal.ZERO)>0) addTotalRow(totals, "SGST", fmt(sgstAmt), normal, line, false);
+            // GST/SGST always print, even at ₹0, so the tax lines are visibly
+            // present above the total rather than silently disappearing.
+            addTotalRow(totals, "GST", fmt(gstAmt), normal, line, false);
+            addTotalRow(totals, "SGST", fmt(sgstAmt), normal, line, false);
 
             PdfPCell tl = new PdfPCell(new Phrase("TOTAL", new Font(Font.HELVETICA,12,Font.BOLD,Color.WHITE)));
             tl.setBackgroundColor(green); tl.setPadding(10); tl.setBorder(Rectangle.NO_BORDER);
