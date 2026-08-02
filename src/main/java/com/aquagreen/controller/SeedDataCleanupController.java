@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -122,6 +123,38 @@ public class SeedDataCleanupController {
             .collect(Collectors.toList());
     }
 
+    /**
+     * The Customers list's "Since" column reads Customer.createdAt directly
+     * — same bug class as the service ticket dates: for imported customers
+     * that's just the import timestamp, not when they actually became a
+     * customer. This computes, per mobile number, the earliest of their
+     * sale dates and completed-service dates, and flags any customer whose
+     * stored createdAt is later than that true earliest date.
+     */
+    private Map<String, LocalDateTime> earliestTransactionByMobile() {
+        Map<String, LocalDateTime> earliest = new HashMap<>();
+        for (Sale s : saleRepo.findAll()) {
+            if (s.getCustomerMobile() == null || s.getCreatedAt() == null) continue;
+            earliest.merge(s.getCustomerMobile(), s.getCreatedAt(), (a, b) -> a.isBefore(b) ? a : b);
+        }
+        for (ServiceRequest sr : serviceRequestRepo.findAll()) {
+            LocalDateTime d = sr.getCompletedAt() != null ? sr.getCompletedAt() : sr.getCreatedAt();
+            if (sr.getCustomerMobile() == null || d == null) continue;
+            earliest.merge(sr.getCustomerMobile(), d, (a, b) -> a.isBefore(b) ? a : b);
+        }
+        return earliest;
+    }
+
+    private List<Customer> findCustomerSinceMismatches() {
+        Map<String, LocalDateTime> earliest = earliestTransactionByMobile();
+        return customerRepo.findAll().stream()
+            .filter(c -> {
+                LocalDateTime e = earliest.get(c.getMobile());
+                return e != null && c.getCreatedAt() != null && e.isBefore(c.getCreatedAt());
+            })
+            .collect(Collectors.toList());
+    }
+
     /** Preview only — shows exactly what would be deleted, deletes nothing. */
     @GetMapping("/preview")
     public ResponseEntity<ApiResponse<Map<String,Object>>> preview() {
@@ -135,7 +168,34 @@ public class SeedDataCleanupController {
         result.put("fakeEnquiries", findFakeEnquiries().size());
         result.put("autoCreatedHistoryNoise", findAutoCreatedHistoryNoise().size());
         result.put("legacyServiceDateMismatches", findLegacyServiceDateMismatches().size());
+        result.put("customerSinceMismatches", findCustomerSinceMismatches().size());
         return ResponseEntity.ok(ApiResponse.success("Preview only — nothing deleted", result));
+    }
+
+    /**
+     * Fixes the "Since" column shown in the Customers list for existing
+     * customers: sets createdAt = their earliest sale date or earliest
+     * completed-service date (whichever is earlier), wherever that's
+     * earlier than what's currently stored. Nothing else on the customer
+     * record is touched.
+     */
+    @PostMapping("/customer-since/execute")
+    public ResponseEntity<ApiResponse<Map<String,Object>>> fixCustomerSince() {
+        Map<String, LocalDateTime> earliest = earliestTransactionByMobile();
+        List<Customer> toFix = customerRepo.findAll().stream()
+            .filter(c -> {
+                LocalDateTime e = earliest.get(c.getMobile());
+                return e != null && c.getCreatedAt() != null && e.isBefore(c.getCreatedAt());
+            })
+            .collect(Collectors.toList());
+        for (Customer c : toFix) {
+            c.setCreatedAt(earliest.get(c.getMobile()));
+        }
+        customerRepo.saveAll(toFix);
+        Map<String,Object> result = new LinkedHashMap<>();
+        result.put("customersFixed", toFix.size());
+        log.info("Fixed 'Since' date on {} customers", toFix.size());
+        return ResponseEntity.ok(ApiResponse.success(toFix.size() + " customer 'Since' date(s) corrected", result));
     }
 
     /**
