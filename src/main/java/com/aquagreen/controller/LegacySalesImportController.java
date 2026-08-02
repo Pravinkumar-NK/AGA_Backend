@@ -43,6 +43,7 @@ public class LegacySalesImportController {
         int created = 0, skipped = 0, duplicates = 0, phonesLinked = 0;
         List<String> errors = new ArrayList<>();
         List<String> existingCodes = new ArrayList<>(saleRepo.findAllSaleCodes());
+        List<String> existingInvoiceCodes = new ArrayList<>(saleRepo.findAllInvoiceNumbers());
 
         for (String rawLine : lines) {
             if (rawLine.trim().isEmpty()) continue;
@@ -64,7 +65,7 @@ public class LegacySalesImportController {
                 List<String> phones = new ArrayList<>();
                 for (String p : phonesCell.split("/")) {
                     String n = MobileUtil.normalize(p.trim());
-                    if (n != null && n.length() == 10) phones.add(n);
+                    if (n != null && n.length() >= 6) phones.add(n); // allow landline numbers too, not just 10-digit mobiles
                 }
                 if (name.isEmpty() || phones.isEmpty()) {
                     skipped++;
@@ -100,6 +101,8 @@ public class LegacySalesImportController {
 
                 String saleCode = com.aquagreen.util.CodeGenerator.next("SALE", existingCodes, 3);
                 existingCodes.add(saleCode);
+                String invoiceNumber = com.aquagreen.util.CodeGenerator.next("AGASALE-", existingInvoiceCodes, 3);
+                existingInvoiceCodes.add(invoiceNumber);
 
                 Sale sale = Sale.builder()
                     .saleCode(saleCode)
@@ -107,12 +110,12 @@ public class LegacySalesImportController {
                     .customerName(name)
                     .customerMobile(primaryPhone)
                     .customerAddress(address)
-                    .productName(product)
+                    .productName(cleanProductName(product))
                     .quantity(1)
                     .unitPrice(amount)
                     .totalAmount(amount)
                     .paymentStatus("PAID")
-                    .invoiceNumber("LEGACY-SALE-" + System.nanoTime())
+                    .invoiceNumber(invoiceNumber)
                     .stockDeducted(true) // historical — never deduct from current stock
                     .createdAt(saleDate)
                     .build();
@@ -137,6 +140,18 @@ public class LegacySalesImportController {
 
     private String preview(String line) {
         return line.length() > 60 ? line.substring(0, 60) + "…" : line;
+    }
+
+    /**
+     * Some source spreadsheets wrote model/product names like
+     * "Aqua / Mars / UV Model" using "/" purely as a spacing artifact
+     * (there's no price attached, unlike the "Item / Price" cells in the
+     * service import). Strip those slashes and collapse whitespace so it
+     * stores as a clean single name: "Aqua Mars UV Model".
+     */
+    private String cleanProductName(String s) {
+        if (s == null) return null;
+        return s.replace("/", " ").replaceAll("\\s+", " ").trim();
     }
 
     /** Accepts DD-MM-YYYY or DD-MM-YY. */

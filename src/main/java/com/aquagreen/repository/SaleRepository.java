@@ -29,6 +29,8 @@ public interface SaleRepository extends JpaRepository<Sale,Long> {
     List<Sale> findByCustomerMobileOrderByCreatedAtDesc(String customerMobile);
     @Query("SELECT s.saleCode FROM Sale s WHERE s.saleCode IS NOT NULL")
     List<String> findAllSaleCodes();
+    @Query("SELECT s.invoiceNumber FROM Sale s WHERE s.invoiceNumber IS NOT NULL")
+    List<String> findAllInvoiceNumbers();
     @Query("SELECT DISTINCT s.productName FROM Sale s WHERE s.productName IS NOT NULL AND s.productName <> ''")
     List<String> findDistinctProductNames();
     List<Sale> findBySaleCodeIsNullOrderByIdAsc();

@@ -49,6 +49,7 @@ public class LegacyImportController {
         int created = 0, skipped = 0, duplicates = 0;
         List<String> errors = new ArrayList<>();
         List<String> existingCodes = new ArrayList<>(repo.findAllServiceCodes());
+        List<String> existingTicketCodes = new ArrayList<>(repo.findAllTicketNumbers());
 
         for (String rawLine : lines) {
             if (rawLine.trim().isEmpty()) continue;
@@ -92,6 +93,7 @@ public class LegacyImportController {
                         String priceStr = cell.substring(idx + 1).trim();
                         try {
                             BigDecimal price = new BigDecimal(priceStr);
+                            pname = cleanItemName(pname); // strip any leftover "/" used as spacing, e.g. "Aqua / Mars / UV Model" -> "Aqua Mars UV Model"
                             if (!pname.isEmpty()) {
                                 Map<String,Object> part = new LinkedHashMap<>();
                                 part.put("name", pname);
@@ -120,10 +122,12 @@ public class LegacyImportController {
 
                 String svcCode = com.aquagreen.util.CodeGenerator.next("SERV", existingCodes, 3);
                 existingCodes.add(svcCode);
+                String ticketNumber = com.aquagreen.util.CodeGenerator.next("AGASERV-", existingTicketCodes, 3);
+                existingTicketCodes.add(ticketNumber);
 
                 ServiceRequest sr = ServiceRequest.builder()
                     .serviceCode(svcCode)
-                    .ticketNumber("LEGACY-" + System.nanoTime())
+                    .ticketNumber(ticketNumber)
                     .customer(cust)
                     .customerName(name)
                     .customerMobile(mobile)
@@ -158,6 +162,18 @@ public class LegacyImportController {
 
     private String preview(String line) {
         return line.length() > 50 ? line.substring(0, 50) + "…" : line;
+    }
+
+    /**
+     * Some source spreadsheets wrote item/model names like
+     * "Aqua / Mars / UV Model" using "/" purely as a spacing artifact, not
+     * as the "Name / Price" separator this importer otherwise relies on.
+     * Once the trailing price has already been split off, strip any
+     * remaining slashes and collapse whitespace: "Aqua Mars UV Model".
+     */
+    private String cleanItemName(String s) {
+        if (s == null) return null;
+        return s.replace("/", " ").replaceAll("\\s+", " ").trim();
     }
 
     /** Accepts DD-MM-YY or DD-MM-YYYY, defaulting 2-digit years to 20xx. */
