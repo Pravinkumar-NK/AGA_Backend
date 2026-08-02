@@ -140,6 +140,11 @@ public class LegacyImportController {
                     .totalBillAmount(totalBill)
                     .paymentStatus("PAID")
                     .completedAt(completedAt)
+                    // The list/table's "Date" column shows createdAt (the ticket
+                    // date), not completedAt — without this it silently defaults
+                    // to "now" on save, so every imported bill showed today's
+                    // date instead of the actual billed date from the source file.
+                    .createdAt(completedAt)
                     .stockDeducted(true) // historical parts — never deduct from current stock
                     .build();
 

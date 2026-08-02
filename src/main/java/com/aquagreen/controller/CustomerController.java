@@ -324,7 +324,15 @@ public class CustomerController {
         Map<String, Object> timeline = new LinkedHashMap<>();
         timeline.put("leads", mobile.isEmpty() ? List.of() : leadRepo.findByMobileOrderByCreatedAtDesc(mobile));
         timeline.put("enquiries", mobile.isEmpty() ? List.of() : enquiryRepo.findByMobileOrderByCreatedAtDesc(mobile));
-        timeline.put("messages", historyRepo.findByCustomerIdOrderByCreatedAtDesc(id));
+        // Only actual sent messages (WhatsApp/SMS/Email/Note) belong in the
+        // Messages tab — NOT every OperationHistory audit entry. Without this
+        // filter, housekeeping actions like "CUSTOMER_CREATED" (logged once
+        // per customer on auto-create, e.g. from a legacy import) show up
+        // mislabeled as "CUSTOMER CREATED message sent", which is misleading
+        // since no message was ever actually sent.
+        timeline.put("messages", historyRepo.findByCustomerIdOrderByCreatedAtDesc(id).stream()
+                .filter(h -> h.getAction() != null && h.getAction().endsWith("_MESSAGE_SENT"))
+                .toList());
         timeline.put("serviceRequests",
                 mobile.isEmpty() ? List.of() : serviceRequestRepo.findByCustomerMobileOrderByCreatedAtDesc(mobile));
         timeline.put("sales", mobile.isEmpty() ? List.of() : saleRepo.findByCustomerMobileOrderByCreatedAtDesc(mobile));

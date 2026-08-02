@@ -90,6 +90,38 @@ public class SeedDataCleanupController {
             .collect(Collectors.toList());
     }
 
+    /**
+     * "CUSTOMER_CREATED" entries are an internal audit log written once per
+     * customer by CustomerService.findOrCreate() (e.g. on legacy import) —
+     * they were never an actual sent message. The Customer History UI used
+     * to lump every OperationHistory row into the "Messages" tab, so these
+     * showed up mislabeled as "CUSTOMER CREATED message sent". The timeline
+     * endpoint now filters these out of what it returns, but existing rows
+     * are still sitting in the table — this cleans those out too.
+     */
+    private List<OperationHistory> findAutoCreatedHistoryNoise() {
+        return historyRepo.findAllByOrderByCreatedAtDesc().stream()
+            .filter(h -> "CUSTOMER_CREATED".equals(h.getAction()))
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * The legacy service-bill importer used to leave createdAt unset, which
+     * silently defaulted to "now" — so every bill imported from Service
+     * data.xlsx showed the import date in the ticket list instead of the
+     * actual billed date (which was correctly stored in completedAt all
+     * along). This finds tickets from that importer where the two dates
+     * don't match, so they can be repaired in bulk.
+     */
+    private List<ServiceRequest> findLegacyServiceDateMismatches() {
+        return serviceRequestRepo.findAll().stream()
+            .filter(sr -> sr.getTicketNumber() != null
+                && (sr.getTicketNumber().startsWith("LEGACY-") || sr.getTicketNumber().startsWith("AGASERV-"))
+                && sr.getCompletedAt() != null
+                && !sr.getCompletedAt().equals(sr.getCreatedAt()))
+            .collect(Collectors.toList());
+    }
+
     /** Preview only — shows exactly what would be deleted, deletes nothing. */
     @GetMapping("/preview")
     public ResponseEntity<ApiResponse<Map<String,Object>>> preview() {
@@ -101,7 +133,43 @@ public class SeedDataCleanupController {
         result.put("fakePayments", findFakePayments().size());
         result.put("fakeQuotations", findFakeQuotations().size());
         result.put("fakeEnquiries", findFakeEnquiries().size());
+        result.put("autoCreatedHistoryNoise", findAutoCreatedHistoryNoise().size());
+        result.put("legacyServiceDateMismatches", findLegacyServiceDateMismatches().size());
         return ResponseEntity.ok(ApiResponse.success("Preview only — nothing deleted", result));
+    }
+
+    /**
+     * Fixes the date shown in the Service Requests list for already-imported
+     * legacy bills: sets createdAt = completedAt (the real billed date)
+     * wherever they currently differ. Does not touch amounts, status, or
+     * anything else.
+     */
+    @PostMapping("/legacy-service-dates/execute")
+    public ResponseEntity<ApiResponse<Map<String,Object>>> fixLegacyServiceDates() {
+        List<ServiceRequest> mismatches = findLegacyServiceDateMismatches();
+        for (ServiceRequest sr : mismatches) {
+            sr.setCreatedAt(sr.getCompletedAt());
+        }
+        serviceRequestRepo.saveAll(mismatches);
+        Map<String,Object> result = new LinkedHashMap<>();
+        result.put("ticketsFixed", mismatches.size());
+        log.info("Fixed createdAt/completedAt mismatch on {} legacy service tickets", mismatches.size());
+        return ResponseEntity.ok(ApiResponse.success(mismatches.size() + " ticket date(s) corrected", result));
+    }
+
+    /**
+     * Deletes just the "CUSTOMER_CREATED" audit-log noise from
+     * OperationHistory, without touching any customers, sales, services, or
+     * real sent-message records. Safe to run on real (non-seed) data.
+     */
+    @PostMapping("/history-noise/execute")
+    public ResponseEntity<ApiResponse<Map<String,Object>>> cleanHistoryNoise() {
+        List<OperationHistory> noise = findAutoCreatedHistoryNoise();
+        historyRepo.deleteAll(noise);
+        Map<String,Object> result = new LinkedHashMap<>();
+        result.put("historyDeleted", noise.size());
+        log.info("Removed {} auto-generated CUSTOMER_CREATED history entries", noise.size());
+        return ResponseEntity.ok(ApiResponse.success(noise.size() + " auto-generated history entries removed", result));
     }
 
     /** Actually deletes the identified seed/demo data. */
