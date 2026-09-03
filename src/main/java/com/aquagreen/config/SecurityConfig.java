@@ -1,7 +1,6 @@
 package com.aquagreen.config;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -17,7 +16,6 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import java.util.Arrays;
 import java.util.List;
 
 @Configuration
@@ -26,12 +24,6 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
-
-    /**
-     * Comma-separated allowed origins — loaded from env via application.properties
-     */
-    @Value("${app.cors.allowed-origins:http://localhost:3000}")
-    private String allowedOrigins;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -68,19 +60,30 @@ public class SecurityConfig {
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
-        // Explicit origins from env/properties (your real deployed domains go here)
-        List<String> origins = new java.util.ArrayList<>(Arrays.asList(allowedOrigins.split(",")));
+        // Hardcoded directly in code — deliberately NOT read from an env var
+        // or application.properties. This app was intermittently blocked by
+        // CORS after moving to a new Railway project because the env var
+        // name in use (CORS_ALLOWED_ORIGINS) never actually matched what
+        // Spring's relaxed binding expects for an "app.cors.allowed-origins"
+        // property (it would have needed to be APP_CORS_ALLOWED_ORIGINS),
+        // so it silently fell back to the http://localhost:3000 default on
+        // every deploy. Hardcoding here removes that failure mode entirely.
+        List<String> origins = new java.util.ArrayList<>(List.of(
+            "http://localhost:3000",
+            "http://localhost:3001",
+            "https://www.aquagreenagencies.com",
+            "https://aquagreenagencies.com",
+            "https://admin.aquagreenagencies.com",
+            "https://aquagreen-customer.vercel.app",
+            "https://aqua-green-admin-frontend.vercel.app",
+            "https://aqua-green-customer-frontend.vercel.app",
+            "https://aqua-green-*.vercel.app"
+        ));
         // Always allow ANY localhost port during local development, regardless
         // of which port each app happens to start on (3000, 3001, 3002, ...).
         // This is what was breaking every time a port didn't exactly match.
         origins.add("http://localhost:*");
         origins.add("http://127.0.0.1:*");
-        origins.add("https://aquagreenagencies.com");
-        origins.add("https://www.aquagreenagencies.com");
-        origins.add("https://admin.aquagreenagencies.com");
-        origins.add("https://aqua-green-admin-frontend.vercel.app");
-        origins.add("https://aqua-green-customer-frontend.vercel.app");
-        origins.add("https://aqua-green-*.vercel.app");
 
         CorsConfiguration config = new CorsConfiguration();
 
